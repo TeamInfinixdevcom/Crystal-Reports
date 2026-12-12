@@ -129,7 +129,11 @@ export default function CompartirPage() {
     null,
   );
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() =>
+    new URLSearchParams(window.location.search).has(
+      "fileId",
+    ),
+  );
   const [processing, setProcessing] = useState(false);
   const [confirming, setConfirming] = useState(false);
 
@@ -164,6 +168,9 @@ export default function CompartirPage() {
         }
 
         setFile(sharedFile);
+        setFileUrl(
+          URL.createObjectURL(sharedFile),
+        );
         setLoading(false);
 
         await deleteSharedFile(fileId);
@@ -215,8 +222,6 @@ export default function CompartirPage() {
 
     if (fileId) {
       loadSharedFile(fileId);
-    } else {
-      setLoading(false);
     }
 
     return () => {
@@ -232,19 +237,12 @@ export default function CompartirPage() {
   }, []);
 
   useEffect(() => {
-    if (!file) {
-      setFileUrl(null);
-      return;
-    }
-
-    const url = URL.createObjectURL(file);
-
-    setFileUrl(url);
-
     return () => {
-      URL.revokeObjectURL(url);
+      if (fileUrl) {
+        URL.revokeObjectURL(fileUrl);
+      }
     };
-  }, [file]);
+  }, [fileUrl]);
 
   const handleProcessInvoice = async () => {
     if (!file || processing || confirming) {

@@ -15,6 +15,13 @@ const EMAIL_INGEST_SECRET =
 
 const SMTP_APP_PASSWORD =
   defineSecret("SMTP_APP_PASSWORD");
+
+const MAX_INVOICE_FILE_BYTES =
+  10 * 1024 * 1024;
+
+const GEMINI_MAX_ATTEMPTS = 3;
+
+const EMAIL_INVOICE_BATCH_SIZE = 5;
 const sendUnregisteredEmail = async (
   recipientEmail: string,
 ): Promise<void> => {
@@ -234,7 +241,7 @@ type ExtractedInvoiceData = {
   paymentMethod: string | null;
 };
 
-const processInvoiceWithGemini = async (
+const processInvoiceWithGeminiOnce = async (
   fileBuffer: Buffer,
   mimeType: string,
 ): Promise<ExtractedInvoiceData> => {
@@ -496,6 +503,68 @@ Respondé únicamente con JSON válido.
   };
 };
 
+const isRetryableGeminiError = (
+  error: unknown,
+): boolean => {
+  const message =
+    error instanceof Error
+      ? error.message
+      : String(error);
+
+  return /\b(429|500|502|503|504)\b|timeout|temporar/i.test(
+    message,
+  );
+};
+
+const processInvoiceWithGemini = async (
+  fileBuffer: Buffer,
+  mimeType: string,
+): Promise<ExtractedInvoiceData> => {
+  let lastError: unknown;
+
+  for (
+    let attempt = 1;
+    attempt <= GEMINI_MAX_ATTEMPTS;
+    attempt += 1
+  ) {
+    try {
+      return await processInvoiceWithGeminiOnce(
+        fileBuffer,
+        mimeType,
+      );
+    } catch (error) {
+      lastError = error;
+
+      if (
+        !isRetryableGeminiError(error) ||
+        attempt === GEMINI_MAX_ATTEMPTS
+      ) {
+        throw error;
+      }
+
+      const delayMs = attempt * 1000;
+
+      console.warn(
+        "GEMINI TRANSIENT ERROR; RETRYING:",
+        {
+          attempt,
+          delayMs,
+          error:
+            error instanceof Error
+              ? error.message
+              : String(error),
+        },
+      );
+
+      await new Promise((resolve) => {
+        setTimeout(resolve, delayMs);
+      });
+    }
+  }
+
+  throw lastError;
+};
+
 /**
  * ==========================================
  * PROCESAR FACTURA
@@ -702,6 +771,15 @@ export const processInvoice =
             );
           }
 
+          if (
+            fileBuffer.length >
+            MAX_INVOICE_FILE_BYTES
+          ) {
+            throw new Error(
+              "El archivo excede el tamaño máximo de 10 MB.",
+            );
+          }
+
           const mimeType =
             invoice.fileType;
 
@@ -845,9 +923,14 @@ export const processInvoice =
 
           await invoiceRef.update({
             status:
-              "review",
+              "failed",
 
             processingError,
+
+            lastAttemptAt:
+              admin.firestore
+                .FieldValue
+                .serverTimestamp(),
           });
 
           throw new functions.https.HttpsError(
@@ -2199,12 +2282,11 @@ export const receiveInvoiceEmail =
     .runWith({
       secrets: [
         EMAIL_INGEST_SECRET,
-        GEMINI_API_KEY,
         SMTP_APP_PASSWORD,
       ],
       maxInstances: 3,
-      timeoutSeconds: 120,
-      memory: "512MB",
+      timeoutSeconds: 60,
+      memory: "256MB",
     })
     .https.onRequest(
       async (req, res) => {
@@ -2363,6 +2445,19 @@ export const receiveInvoiceEmail =
               success: false,
               error:
                 "El archivo está vacío.",
+            });
+
+            return;
+          }
+
+          if (
+            fileBuffer.length >
+            MAX_INVOICE_FILE_BYTES
+          ) {
+            res.status(413).json({
+              success: false,
+              error:
+                "El archivo excede el tamaño máximo de 10 MB.",
             });
 
             return;
@@ -2649,97 +2744,24 @@ export const receiveInvoiceEmail =
               null,
 
             status:
-              "processing",
+              "uploaded",
 
             processingError:
               null,
+
+            source:
+              "email",
+
+            processingAttempts:
+              0,
           };
 
           await invoiceRef.set(
             invoiceData,
           );
 
-          /*
-           * ==========================================
-           * 9. PROCESAR AUTOMÁTICAMENTE CON GEMINI
-           * ==========================================
-           */
-
-          const extractedData =
-            await processInvoiceWithGemini(
-              fileBuffer,
-              mimeType,
-            );
-
-          /*
-           * ==========================================
-           * 10. GUARDAR RESULTADO
-           * ==========================================
-           */
-
-          await invoiceRef.update({
-            provider:
-              extractedData.provider,
-
-            category:
-              extractedData.category,
-
-            invoiceDate:
-              extractedData.invoiceDate,
-
-            tripDate:
-              extractedData.tripDate,
-
-            tripTime:
-              extractedData.tripTime,
-
-            amount:
-              extractedData.amount,
-
-            currency:
-              extractedData.currency,
-
-            invoiceNumber:
-              extractedData.invoiceNumber,
-
-            origin:
-              extractedData.origin,
-
-            destination:
-              extractedData.destination,
-
-            service:
-              extractedData.service,
-
-            distance:
-              extractedData.distance,
-
-            duration:
-              extractedData.duration,
-
-            paymentMethod:
-              extractedData.paymentMethod,
-
-            status:
-              "review",
-
-            processingError:
-              null,
-
-            processedAt:
-              admin.firestore
-                .FieldValue
-                .serverTimestamp(),
-          });
-
-          /*
-           * ==========================================
-           * 11. RESPUESTA
-           * ==========================================
-           */
-
           console.log(
-            "FACTURA RECIBIDA Y PROCESADA DESDE CORREO:",
+            "FACTURA RECIBIDA DESDE CORREO Y ENCOLADA:",
             {
               userId,
               invoiceId,
@@ -2752,7 +2774,7 @@ export const receiveInvoiceEmail =
             success: true,
 
             message:
-              "Factura recibida, guardada y procesada correctamente.",
+              "Factura recibida y encolada para procesamiento.",
 
             userId,
 
@@ -2767,10 +2789,7 @@ export const receiveInvoiceEmail =
             storagePath,
 
             status:
-              "review",
-
-            data:
-              extractedData,
+              "uploaded",
           });
         } catch (error) {
           console.error(
@@ -2784,12 +2803,17 @@ export const receiveInvoiceEmail =
             try {
               await invoiceRef.update({
                 status:
-                  "review",
+                  "failed",
 
                 processingError:
                   error instanceof Error
                     ? error.message
                     : "Error desconocido al procesar la factura.",
+
+                lastAttemptAt:
+                  admin.firestore
+                    .FieldValue
+                    .serverTimestamp(),
               });
             } catch (
               updateError
@@ -2809,3 +2833,151 @@ export const receiveInvoiceEmail =
         }
       },
     );
+
+const processQueuedEmailInvoice = async (
+  invoiceRef: FirebaseFirestore.DocumentReference,
+): Promise<void> => {
+  const db = admin.firestore();
+
+  const claimed = await db.runTransaction(
+    async (transaction) => {
+      const snapshot = await transaction.get(invoiceRef);
+      const invoice = snapshot.data();
+
+      if (
+        !invoice ||
+        invoice.source !== "email" ||
+        invoice.status !== "uploaded"
+      ) {
+        return false;
+      }
+
+      transaction.update(invoiceRef, {
+        status: "processing",
+        processingError: null,
+        processingAttempts:
+          admin.firestore.FieldValue.increment(1),
+        lastAttemptAt:
+          admin.firestore.FieldValue.serverTimestamp(),
+      });
+
+      return true;
+    },
+  );
+
+  if (!claimed) {
+    return;
+  }
+
+  const startedAt = Date.now();
+
+  try {
+    const snapshot = await invoiceRef.get();
+    const invoice = snapshot.data();
+
+    if (!invoice?.storagePath || !invoice.fileType) {
+      throw new Error(
+        "La factura no tiene un archivo asociado.",
+      );
+    }
+
+    const storageFile = admin
+      .storage()
+      .bucket()
+      .file(invoice.storagePath);
+
+    const [fileBuffer] = await storageFile.download();
+
+    if (!fileBuffer.length) {
+      throw new Error("El archivo está vacío.");
+    }
+
+    if (fileBuffer.length > MAX_INVOICE_FILE_BYTES) {
+      throw new Error(
+        "El archivo excede el tamaño máximo de 10 MB.",
+      );
+    }
+
+    const extractedData = await processInvoiceWithGemini(
+      fileBuffer,
+      invoice.fileType,
+    );
+
+    await invoiceRef.update({
+      provider: extractedData.provider,
+      category: extractedData.category,
+      invoiceDate: extractedData.invoiceDate,
+      tripDate: extractedData.tripDate,
+      tripTime: extractedData.tripTime,
+      amount: extractedData.amount,
+      currency: extractedData.currency,
+      invoiceNumber: extractedData.invoiceNumber,
+      origin: extractedData.origin,
+      destination: extractedData.destination,
+      service: extractedData.service,
+      distance: extractedData.distance,
+      duration: extractedData.duration,
+      paymentMethod: extractedData.paymentMethod,
+      status: "review",
+      processingError: null,
+      processedAt:
+        admin.firestore.FieldValue.serverTimestamp(),
+      processingDurationMs: Date.now() - startedAt,
+    });
+
+    console.log("EMAIL INVOICE PROCESSED:", {
+      invoiceId: invoiceRef.id,
+      sizeBytes: fileBuffer.length,
+      durationMs: Date.now() - startedAt,
+    });
+  } catch (error) {
+    const processingError =
+      error instanceof Error
+        ? error.message
+        : "Error desconocido al procesar la factura.";
+
+    await invoiceRef.update({
+      status: "failed",
+      processingError,
+      processingDurationMs: Date.now() - startedAt,
+    });
+
+    console.error("EMAIL INVOICE PROCESSING ERROR:", {
+      invoiceId: invoiceRef.id,
+      error: processingError,
+    });
+  }
+};
+
+/**
+ * Procesa de forma asíncrona las facturas recibidas por correo. Separar este
+ * trabajo del endpoint HTTP evita que Apps Script espere a Gemini.
+ */
+export const processQueuedEmailInvoices =
+  functions
+    .runWith({
+      secrets: [GEMINI_API_KEY],
+      maxInstances: 1,
+      timeoutSeconds: 540,
+      memory: "512MB",
+    })
+    .pubsub.schedule("every 5 minutes")
+    .onRun(async () => {
+      const snapshot = await admin
+        .firestore()
+        .collectionGroup("invoices")
+        .where("source", "==", "email")
+        .where("status", "==", "uploaded")
+        .limit(EMAIL_INVOICE_BATCH_SIZE)
+        .get();
+
+      console.log("QUEUED EMAIL INVOICES:", {
+        count: snapshot.size,
+      });
+
+      for (const invoice of snapshot.docs) {
+        await processQueuedEmailInvoice(invoice.ref);
+      }
+
+      return null;
+    });
