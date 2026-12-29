@@ -916,11 +916,11 @@ export default function ReportesPage() {
     };
 
   return (
-    <main className="min-h-screen bg-[#faf9f7] text-[#1d1d1f]">
+    <main className="min-h-screen bg-[#f4f6f8] text-[#1d1d1f]">
       <div className="mx-auto flex min-h-screen max-w-[1440px] flex-col">
 
         {/* Desktop */}
-        <header className="hidden items-center justify-between border-b border-[#eeeae4] bg-white/80 px-8 py-5 backdrop-blur-md lg:flex">
+        <header className="hidden items-center justify-between border-b border-[#cbd5df] bg-white px-8 py-5 shadow-sm lg:flex">
 
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#f6f1e9] text-lg">
@@ -936,7 +936,7 @@ export default function ReportesPage() {
 
           <button
             onClick={signOutUser}
-            className="rounded-xl border border-[#e4e0d9] bg-white px-4 py-2 text-sm font-medium text-[#55514a] transition hover:bg-[#f6f3ee]"
+            className="rounded-xl border-2 border-[#b8c4cf] bg-white px-4 py-2 text-sm font-semibold text-[#334155] shadow-sm transition hover:border-[#28566b] hover:bg-[#eef5f8]"
           >
             Salir
           </button>
@@ -960,7 +960,7 @@ export default function ReportesPage() {
 
           <button
             onClick={signOutUser}
-            className="rounded-xl border border-[#e4e0d9] bg-white px-4 py-2 text-sm font-medium text-[#55514a]"
+            className="rounded-xl border-2 border-[#b8c4cf] bg-white px-4 py-2 text-sm font-semibold text-[#334155] shadow-sm"
           >
             Salir
           </button>
@@ -998,7 +998,7 @@ export default function ReportesPage() {
                       event.target.value,
                     )
                   }
-                  className="rounded-xl border border-[#e4e0d9] bg-white px-4 py-3 text-sm font-medium outline-none"
+                  className="rounded-xl border-2 border-[#aebdca] bg-white px-4 py-3 text-sm font-semibold text-[#334155] shadow-sm outline-none"
                 >
 
                   {monthlyData
@@ -1039,7 +1039,7 @@ export default function ReportesPage() {
                 className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
                   !rangeMode
                     ? "bg-[#1d1d1f] text-white"
-                    : "border border-[#e4e0d9] bg-white text-[#55514a] hover:bg-[#f6f3ee]"
+                    : "border-2 border-[#b8c4cf] bg-white text-[#334155] shadow-sm hover:border-[#28566b] hover:bg-[#eef5f8]"
                 }`}
               >
                 Por mes
@@ -1053,7 +1053,7 @@ export default function ReportesPage() {
                 className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
                   rangeMode
                     ? "bg-[#1d1d1f] text-white"
-                    : "border border-[#e4e0d9] bg-white text-[#55514a] hover:bg-[#f6f3ee]"
+                    : "border-2 border-[#b8c4cf] bg-white text-[#334155] shadow-sm hover:border-[#28566b] hover:bg-[#eef5f8]"
                 }`}
               >
                 Por rango
@@ -1070,7 +1070,7 @@ export default function ReportesPage() {
           )}
 
           {/* Preparación del expediente nuevo */}
-          <section className="mt-8 rounded-[28px] border border-[#e7dccb] bg-[#f8f1e7] p-6 shadow-[0_8px_30px_rgba(161,141,109,0.08)] sm:p-8">
+          <section className="mt-8 rounded-[28px] border-2 border-[#d8c5aa] bg-[#fff8ed] p-6 shadow-[0_10px_28px_rgba(95,74,45,0.10)] sm:p-8">
 
             <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
               <div>
@@ -1092,7 +1092,7 @@ export default function ReportesPage() {
 
             {/* Selector de Rango (Modo Rango) */}
             {rangeMode && (
-            <div className="mt-6 rounded-2xl border border-[#eadfd1] bg-[#fffaf4] p-5">
+            <div className="mt-6 rounded-2xl border-2 border-[#dfcdb4] bg-white p-5 shadow-sm">
 
               <h2 className="text-lg font-semibold">
                 Seleccionar rango de fechas
@@ -1122,7 +1122,7 @@ export default function ReportesPage() {
                         e.target.value,
                       )
                     }
-                    className="w-full rounded-xl border border-[#e4e0d9] bg-white px-4 py-3 text-sm text-[#55514a] outline-none transition focus:border-[#c8b99f]"
+                    className="w-full rounded-xl border-2 border-[#b8c4cf] bg-white px-4 py-3 text-sm font-medium text-[#334155] outline-none transition focus:border-[#28566b]"
                   />
 
                 </div>
@@ -1145,7 +1145,7 @@ export default function ReportesPage() {
                         e.target.value,
                       )
                     }
-                    className="w-full rounded-xl border border-[#e4e0d9] bg-white px-4 py-3 text-sm text-[#55514a] outline-none transition focus:border-[#c8b99f]"
+                    className="w-full rounded-xl border-2 border-[#b8c4cf] bg-white px-4 py-3 text-sm font-medium text-[#334155] outline-none transition focus:border-[#28566b]"
                   />
 
                 </div>
@@ -1156,7 +1156,7 @@ export default function ReportesPage() {
             )}
 
             {!rangeMode && (
-              <p className="mt-6 rounded-2xl border border-[#eadfd1] bg-[#fffaf4] px-4 py-3 text-sm text-[#756b5d]">
+              <p className="mt-6 rounded-2xl border-2 border-[#dfcdb4] bg-white px-4 py-3 text-sm font-medium text-[#594b3c] shadow-sm">
                 Período seleccionado: <span className="font-medium text-[#4f473d]">{selectedMonth}</span>
               </p>
             )}
@@ -1179,7 +1179,7 @@ export default function ReportesPage() {
               {!rangeMode && (
                 <section className="mt-6 grid gap-4 sm:grid-cols-3">
 
-                  <div className="rounded-[24px] border border-[#eeeae4] bg-white p-6">
+                  <div className="rounded-[24px] border-2 border-[#cbd5df] bg-white p-6 shadow-[0_8px_20px_rgba(15,23,42,0.06)]">
 
                     <p className="text-sm text-[#8a857c]">
                       Viáticos del mes
@@ -1194,7 +1194,7 @@ export default function ReportesPage() {
 
                   </div>
 
-                  <div className="rounded-[24px] border border-[#eeeae4] bg-white p-6">
+                  <div className="rounded-[24px] border-2 border-[#cbd5df] bg-white p-6 shadow-[0_8px_20px_rgba(15,23,42,0.06)]">
 
                     <p className="text-sm text-[#8a857c]">
                       Facturas
@@ -1212,7 +1212,7 @@ export default function ReportesPage() {
 
                   </div>
 
-                  <div className="rounded-[24px] bg-[#1d1d1f] p-6 text-white">
+                  <div className="rounded-[24px] border-2 border-[#111827] bg-[#1d1d1f] p-6 text-white shadow-[0_10px_24px_rgba(15,23,42,0.18)]">
 
                     <p className="text-sm text-white/60">
                       Expediente mensual
@@ -1226,7 +1226,7 @@ export default function ReportesPage() {
                           generatingExcel ||
                           selectedInvoices.length === 0
                         }
-                        className="w-full rounded-xl bg-white px-4 py-3 text-sm font-semibold text-[#1d1d1f] transition hover:bg-[#f1eee9] disabled:cursor-not-allowed disabled:opacity-40"
+                        className="w-full rounded-xl border-2 border-white bg-white px-4 py-3 text-sm font-bold text-[#1d1d1f] shadow-md transition hover:bg-[#e7f0f4] disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {generating ? "Generando PDF..." : "Descargar PDF"}
                       </button>
@@ -1238,7 +1238,7 @@ export default function ReportesPage() {
                           generatingExcel ||
                           selectedInvoices.length === 0
                         }
-                        className="w-full rounded-xl border border-white/30 bg-[#28566b] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#34718b] disabled:cursor-not-allowed disabled:opacity-40"
+                        className="w-full rounded-xl border-2 border-[#8ed0e7] bg-[#28566b] px-4 py-3 text-sm font-bold text-white shadow-md transition hover:bg-[#34718b] disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {generatingExcel ? "Generando Excel..." : "Descargar Excel"}
                       </button>
@@ -1254,7 +1254,7 @@ export default function ReportesPage() {
                   ===================================== */}
 
               {rangeMode && (
-                <section className="mt-6 rounded-[28px] bg-[#1d1d1f] p-6 text-white">
+                <section className="mt-6 rounded-[28px] border-2 border-[#111827] bg-[#1d1d1f] p-6 text-white shadow-[0_10px_24px_rgba(15,23,42,0.18)]">
 
                   <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
 
@@ -1298,7 +1298,7 @@ export default function ReportesPage() {
                           !rangeStartDate ||
                           !rangeEndDate
                         }
-                        className="w-full rounded-xl bg-white px-6 py-3 text-sm font-semibold text-[#1d1d1f] transition hover:bg-[#f1eee9] disabled:cursor-not-allowed disabled:opacity-40"
+                        className="w-full rounded-xl border-2 border-white bg-white px-6 py-3 text-sm font-bold text-[#1d1d1f] shadow-md transition hover:bg-[#e7f0f4] disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {generating ? "Generando PDF..." : "Descargar PDF"}
                       </button>
@@ -1312,7 +1312,7 @@ export default function ReportesPage() {
                           !rangeStartDate ||
                           !rangeEndDate
                         }
-                        className="w-full rounded-xl border border-white/30 bg-[#28566b] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#34718b] disabled:cursor-not-allowed disabled:opacity-40"
+                        className="w-full rounded-xl border-2 border-[#8ed0e7] bg-[#28566b] px-6 py-3 text-sm font-bold text-white shadow-md transition hover:bg-[#34718b] disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {generatingExcel ? "Generando Excel..." : "Descargar Excel"}
                       </button>
@@ -1328,7 +1328,7 @@ export default function ReportesPage() {
                   ===================================== */}
 
               {!rangeMode && (
-                <section className="mt-6 rounded-[28px] border border-[#eeeae4] bg-white p-6 sm:p-8">
+                <section className="mt-6 rounded-[28px] border-2 border-[#cbd5df] bg-white p-6 shadow-[0_8px_20px_rgba(15,23,42,0.06)] sm:p-8">
 
                 <h2 className="text-lg font-semibold">
                   Viáticos por mes

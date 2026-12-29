@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 :root {
-  --background: #faf9f7;
+  --background: #f4f6f8;
   --foreground: #1d1d1f;
 
   --crystal-glass-bg: rgba(255, 255, 255, 0.72);
@@ -51,6 +51,19 @@ button {
     border-color var(--crystal-transition),
     box-shadow var(--crystal-transition),
     opacity var(--crystal-transition);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid rgba(40, 86, 107, 0.35);
+  outline-offset: 2px;
+}
+
+input,
+select {
+  min-height: 44px;
 }
 
 button:active {
