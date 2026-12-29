@@ -1,6 +1,7 @@
 import * as admin from "firebase-admin";
 import * as functions from "firebase-functions/v1";
 import { defineSecret } from "firebase-functions/params";
+import type { DocumentReference } from "firebase-admin/firestore";
 import * as crypto from "crypto";
 import * as nodemailer from "nodemailer";
 
@@ -22,6 +23,56 @@ const MAX_INVOICE_FILE_BYTES =
 const GEMINI_MAX_ATTEMPTS = 3;
 
 const EMAIL_INVOICE_BATCH_SIZE = 5;
+
+const getHeaderValue = (
+  value: string | string[] | undefined,
+): string => {
+  if (Array.isArray(value)) {
+    return value[0]?.trim() ?? "";
+  }
+
+  return value?.trim() ?? "";
+};
+
+const hasValidEmailIngestSecret = (
+  req: functions.https.Request,
+): boolean => {
+  const customHeader = getHeaderValue(
+    req.headers["x-crystal-email-secret"],
+  );
+
+  const authorization = getHeaderValue(
+    req.headers.authorization,
+  );
+
+  const bearerSecret = authorization
+    .match(/^Bearer\s+(.+)$/i)?.[1]
+    ?.trim() ?? "";
+
+  const providedSecret =
+    customHeader || bearerSecret;
+  const expectedSecret =
+    EMAIL_INGEST_SECRET.value();
+
+  if (!providedSecret || !expectedSecret) {
+    return false;
+  }
+
+  const providedBuffer =
+    Buffer.from(providedSecret);
+  const expectedBuffer =
+    Buffer.from(expectedSecret);
+
+  return (
+    providedBuffer.length ===
+      expectedBuffer.length &&
+    crypto.timingSafeEqual(
+      providedBuffer,
+      expectedBuffer,
+    )
+  );
+};
+
 const sendUnregisteredEmail = async (
   recipientEmail: string,
 ): Promise<void> => {
@@ -2291,7 +2342,7 @@ export const receiveInvoiceEmail =
     .https.onRequest(
       async (req, res) => {
         let invoiceRef:
-          any = null;
+          DocumentReference | null = null;
 
         try {
           /*
@@ -2316,15 +2367,24 @@ export const receiveInvoiceEmail =
            * ==========================================
            */
 
-          const secret =
-            req.headers[
-              "x-crystal-email-secret"
-            ];
+          if (!hasValidEmailIngestSecret(req)) {
+            console.warn(
+              "EMAIL INGEST UNAUTHORIZED:",
+              {
+                hasCustomSecretHeader: Boolean(
+                  req.headers[
+                    "x-crystal-email-secret"
+                  ],
+                ),
+                hasAuthorizationHeader: Boolean(
+                  req.headers.authorization,
+                ),
+                userAgent:
+                  req.get("user-agent") ??
+                  "unknown",
+              },
+            );
 
-          if (
-            secret !==
-            EMAIL_INGEST_SECRET.value()
-          ) {
             res.status(401).json({
               success: false,
               error:
@@ -2367,6 +2427,19 @@ export const receiveInvoiceEmail =
             return;
           }
 
+          const normalizedSenderEmail =
+            senderEmail.trim().toLowerCase();
+
+          if (!normalizedSenderEmail) {
+            res.status(400).json({
+              success: false,
+              error:
+                "El correo remitente es obligatorio.",
+            });
+
+            return;
+          }
+
           /*
            * ==========================================
            * 4. BUSCAR USUARIO
@@ -2382,7 +2455,7 @@ export const receiveInvoiceEmail =
               .where(
                 "email",
                 "==",
-                senderEmail,
+                normalizedSenderEmail,
               )
               .limit(1)
               .get();
@@ -2391,7 +2464,7 @@ export const receiveInvoiceEmail =
           ) {
             try {
               await sendUnregisteredEmail(
-                senderEmail,
+                normalizedSenderEmail,
               );
             } catch (
               emailError
@@ -2765,7 +2838,8 @@ export const receiveInvoiceEmail =
             {
               userId,
               invoiceId,
-              senderEmail,
+              senderEmail:
+                normalizedSenderEmail,
               storagePath,
             },
           );
@@ -2784,7 +2858,8 @@ export const receiveInvoiceEmail =
               userData.name ??
               null,
 
-            senderEmail,
+            senderEmail:
+              normalizedSenderEmail,
 
             storagePath,
 
