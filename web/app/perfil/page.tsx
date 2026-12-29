@@ -23,9 +23,19 @@ type ProfileData = {
   currency?: string;
 };
 
+type AiUsageData = {
+  requestCount?: number;
+  inputTokens?: number;
+  outputTokens?: number;
+  totalTokens?: number;
+};
+
 export default function PerfilPage() {
   const [profile, setProfile] =
     useState<ProfileData | null>(null);
+
+  const [aiUsage, setAiUsage] =
+    useState<AiUsageData | null>(null);
 
   const [identification, setIdentification] =
     useState("");
@@ -67,6 +77,26 @@ export default function PerfilPage() {
 
             const snapshot =
               await getDoc(profileRef);
+
+            const monthKey = new Date()
+              .toISOString()
+              .slice(0, 7);
+
+            const aiUsageSnapshot = await getDoc(
+              doc(
+                db,
+                "users",
+                user.uid,
+                "aiUsage",
+                monthKey,
+              ),
+            );
+
+            setAiUsage(
+              aiUsageSnapshot.exists()
+                ? (aiUsageSnapshot.data() as AiUsageData)
+                : null,
+            );
 
             const data =
               snapshot.exists()
@@ -319,6 +349,62 @@ export default function PerfilPage() {
                   <p className="mt-1 text-sm text-[#77736c]">
                     Mantené actualizados tus datos.
                   </p>
+                </div>
+              </div>
+
+              {/* Consumo de Gemini */}
+              <div className="mt-10 rounded-[24px] border-2 border-[#9ec4d4] bg-[#eaf5f9] p-5 sm:p-6">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#28566b]">
+                      Monitor de consumo
+                    </p>
+                    <h3 className="mt-2 text-lg font-semibold">
+                      Uso de Gemini este mes
+                    </h3>
+                    <p className="mt-1 text-sm text-[#53616b]">
+                      Muestra el consumo registrado por la app al leer facturas.
+                    </p>
+                  </div>
+
+                  <span className="w-fit rounded-full border border-[#76b3c8] bg-white px-3 py-1 text-xs font-bold text-[#28566b]">
+                    {aiUsage ? "Monitoreado" : "Sin consumo"}
+                  </span>
+                </div>
+
+                <div className="mt-5 grid gap-3 sm:grid-cols-3">
+                  <div className="rounded-2xl border border-[#b7d9e4] bg-white p-4">
+                    <p className="text-xs font-medium text-[#53616b]">Solicitudes</p>
+                    <p className="mt-2 text-2xl font-bold">
+                      {(aiUsage?.requestCount ?? 0).toLocaleString("es-CR")}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-[#b7d9e4] bg-white p-4">
+                    <p className="text-xs font-medium text-[#53616b]">Tokens de entrada</p>
+                    <p className="mt-2 text-2xl font-bold">
+                      {(aiUsage?.inputTokens ?? 0).toLocaleString("es-CR")}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-[#b7d9e4] bg-white p-4">
+                    <p className="text-xs font-medium text-[#53616b]">Tokens totales</p>
+                    <p className="mt-2 text-2xl font-bold">
+                      {(aiUsage?.totalTokens ?? 0).toLocaleString("es-CR")}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-[#b7d9e4] bg-white px-4 py-3 text-sm text-[#53616b] sm:flex-row sm:items-center sm:justify-between">
+                  <span>
+                    El saldo exacto de créditos se consulta en Google AI Studio.
+                  </span>
+                  <a
+                    href="https://aistudio.google.com/usage"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-bold text-[#28566b] underline underline-offset-2"
+                  >
+                    Ver Usage &amp; Limits ↗
+                  </a>
                 </div>
               </div>
 

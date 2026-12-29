@@ -45,6 +45,44 @@ type ReportExportInvoice = {
   processedAt?: admin.firestore.Timestamp | null;
 };
 
+type GeminiUsage = {
+  promptTokenCount?: number;
+  candidatesTokenCount?: number;
+  totalTokenCount?: number;
+};
+
+type GeminiExtractionResult = {
+  data: ExtractedInvoiceData;
+  usage: GeminiUsage;
+};
+
+const recordGeminiUsage = async (
+  userId: string,
+  usage: GeminiUsage,
+) => {
+  const monthKey = new Date().toISOString().slice(0, 7);
+  const usageRef = admin.firestore()
+    .collection("users")
+    .doc(userId)
+    .collection("aiUsage")
+    .doc(monthKey);
+
+  await usageRef.set({
+    month: monthKey,
+    requestCount: admin.firestore.FieldValue.increment(1),
+    inputTokens: admin.firestore.FieldValue.increment(
+      usage.promptTokenCount ?? 0,
+    ),
+    outputTokens: admin.firestore.FieldValue.increment(
+      usage.candidatesTokenCount ?? 0,
+    ),
+    totalTokens: admin.firestore.FieldValue.increment(
+      usage.totalTokenCount ?? 0,
+    ),
+    updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+  }, { merge: true });
+};
+
 const getReportInvoiceDate = (
   invoice: ReportExportInvoice,
 ): string | null => {
@@ -341,7 +379,7 @@ type ExtractedInvoiceData = {
 const processInvoiceWithGeminiOnce = async (
   fileBuffer: Buffer,
   mimeType: string,
-): Promise<ExtractedInvoiceData> => {
+): Promise<GeminiExtractionResult> => {
   const supportedTypes = [
     "application/pdf",
     "image/jpeg",
@@ -550,53 +588,63 @@ Respondé únicamente con JSON válido.
   }
 
   return {
-    provider:
+    data: {
+      provider:
       extractedData.provider ??
       null,
 
-    category:
+      category:
       extractedData.category ??
       null,
 
-    invoiceDate:
+      invoiceDate:
       extractedData.invoiceDate ??
       null,
 
-    tripDate:
+      tripDate:
       extractedData.tripDate ??
       null,
 
-    tripTime:
+      tripTime:
       extractedData.tripTime ??
       null,
 
-    amount,
+      amount,
 
-    currency,
+      currency,
 
-    invoiceNumber:
+      invoiceNumber:
       extractedData.invoiceNumber ??
       null,
 
-    origin:
+      origin:
       extractedData.origin ??
       null,
 
-    destination:
+      destination:
       extractedData.destination ??
       null,
 
-    service:
+      service:
       extractedData.service ??
       null,
 
-    distance,
+      distance,
 
-    duration,
+      duration,
 
-    paymentMethod:
-      extractedData.paymentMethod ??
-      null,
+      paymentMethod:
+        extractedData.paymentMethod ??
+        null,
+    },
+    usage: {
+      promptTokenCount:
+        response.usageMetadata?.promptTokenCount,
+      candidatesTokenCount:
+        response.usageMetadata?.candidatesTokenCount,
+      totalTokenCount:
+        response.usageMetadata?.totalTokenCount,
+    },
   };
 };
 
@@ -616,7 +664,7 @@ const isRetryableGeminiError = (
 const processInvoiceWithGemini = async (
   fileBuffer: Buffer,
   mimeType: string,
-): Promise<ExtractedInvoiceData> => {
+): Promise<GeminiExtractionResult> => {
   let lastError: unknown;
 
   for (
@@ -909,11 +957,18 @@ export const processInvoice =
            * ==========================================
            */
 
-          const extractedData =
+          const geminiResult =
             await processInvoiceWithGemini(
               fileBuffer,
               mimeType,
             );
+
+          const extractedData = geminiResult.data;
+
+          await recordGeminiUsage(
+            userId,
+            geminiResult.usage,
+          );
 
           /*
            * ==========================================
@@ -3429,10 +3484,22 @@ const processQueuedEmailInvoice = async (
       );
     }
 
-    const extractedData = await processInvoiceWithGemini(
+    const geminiResult = await processInvoiceWithGemini(
       fileBuffer,
       invoice.fileType,
     );
+
+    const extractedData = geminiResult.data;
+
+    const emailUserId =
+      invoiceRef.parent.parent?.id;
+
+    if (emailUserId) {
+      await recordGeminiUsage(
+        emailUserId,
+        geminiResult.usage,
+      );
+    }
 
     await invoiceRef.update({
       provider: extractedData.provider,
