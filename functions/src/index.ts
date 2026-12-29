@@ -4,6 +4,7 @@ import { defineSecret } from "firebase-functions/params";
 import type { DocumentReference } from "firebase-admin/firestore";
 import * as crypto from "crypto";
 import * as nodemailer from "nodemailer";
+import ExcelJS from "exceljs";
 
 
 admin.initializeApp();
@@ -23,6 +24,51 @@ const MAX_INVOICE_FILE_BYTES =
 const GEMINI_MAX_ATTEMPTS = 3;
 
 const EMAIL_INVOICE_BATCH_SIZE = 5;
+
+type ReportExportInvoice = {
+  id: string;
+  provider?: string | null;
+  category?: string | null;
+  invoiceDate?: string | null;
+  tripDate?: string | null;
+  tripTime?: string | null;
+  amount?: number | null;
+  currency?: string | null;
+  invoiceNumber?: string | null;
+  origin?: string | null;
+  destination?: string | null;
+  service?: string | null;
+  uploadedAt?: admin.firestore.Timestamp | null;
+  storagePath?: string | null;
+  status?: string | null;
+  processingError?: string | null;
+  processedAt?: admin.firestore.Timestamp | null;
+};
+
+const getReportInvoiceDate = (
+  invoice: ReportExportInvoice,
+): string | null => {
+  const value =
+    invoice.tripDate ?? invoice.invoiceDate;
+
+  return value ? value.slice(0, 10) : null;
+};
+
+const isReportableInvoice = (
+  invoice: ReportExportInvoice,
+): boolean => (
+  typeof invoice.storagePath === "string" &&
+  invoice.storagePath.length > 0 &&
+  (
+    invoice.status === "confirmed" ||
+    invoice.status === "processed" ||
+    (
+      invoice.status === "review" &&
+      invoice.processingError === null &&
+      Boolean(invoice.processedAt)
+    )
+  )
+);
 
 const getHeaderValue = (
   value: string | string[] | undefined,
@@ -1014,6 +1060,258 @@ export const processInvoice =
  *
  * Los expedientes anteriores NO se reemplazan.
  */
+
+const buildInvoiceExcelWorkbook = async (
+  title: string,
+  periodLabel: string,
+  invoices: ReportExportInvoice[],
+): Promise<Buffer> => {
+  const workbook = new ExcelJS.Workbook();
+
+  workbook.creator = "Crystal Reports";
+  workbook.created = new Date();
+  workbook.modified = new Date();
+
+  const primaryColor = "28566B";
+  const accentColor = "F6F1E9";
+  const white = "FFFFFF";
+  const dark = "1D1D1F";
+
+  const detail = [...invoices].sort((a, b) => {
+    const dateA = getReportInvoiceDate(a) ?? "9999-12-31";
+    const dateB = getReportInvoiceDate(b) ?? "9999-12-31";
+    const dateOrder = dateA.localeCompare(dateB);
+
+    if (dateOrder !== 0) {
+      return dateOrder;
+    }
+
+    return (a.tripTime ?? "99:99").localeCompare(
+      b.tripTime ?? "99:99",
+    );
+  });
+
+  const daily = new Map<
+    string,
+    { count: number; amount: number }
+  >();
+
+  const hourly = new Map<
+    string,
+    { count: number; amount: number }
+  >();
+
+  detail.forEach((invoice) => {
+    const date =
+      getReportInvoiceDate(invoice) ??
+      "Sin fecha";
+    const hour =
+      invoice.tripTime?.slice(0, 2) ??
+      "Sin hora";
+    const amount =
+      typeof invoice.amount === "number"
+        ? invoice.amount
+        : 0;
+
+    const dailyEntry = daily.get(date) ?? {
+      count: 0,
+      amount: 0,
+    };
+    dailyEntry.count += 1;
+    dailyEntry.amount += amount;
+    daily.set(date, dailyEntry);
+
+    const hourlyEntry = hourly.get(hour) ?? {
+      count: 0,
+      amount: 0,
+    };
+    hourlyEntry.count += 1;
+    hourlyEntry.amount += amount;
+    hourly.set(hour, hourlyEntry);
+  });
+
+  const styleHeader = (
+    row: ExcelJS.Row,
+  ) => {
+    row.font = {
+      bold: true,
+      color: { argb: white },
+    };
+    row.fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: primaryColor },
+    };
+    row.alignment = {
+      vertical: "middle",
+      horizontal: "center",
+      wrapText: true,
+    };
+  };
+
+  const styleTitle = (
+    sheet: ExcelJS.Worksheet,
+    lastColumn: string,
+  ) => {
+    sheet.mergeCells(`A1:${lastColumn}1`);
+    sheet.mergeCells(`A2:${lastColumn}2`);
+    sheet.getCell("A1").value = title;
+    sheet.getCell("A2").value = periodLabel;
+    sheet.getCell("A1").font = {
+      size: 18,
+      bold: true,
+      color: { argb: dark },
+    };
+    sheet.getCell("A2").font = {
+      italic: true,
+      color: { argb: "6D8290" },
+    };
+    sheet.getRow(1).height = 28;
+    sheet.getRow(2).height = 20;
+  };
+
+  const summary = workbook.addWorksheet("Comparativo");
+  styleTitle(summary, "D");
+  summary.getCell("A4").value = "Resumen del expediente";
+  summary.getCell("A4").font = { bold: true, size: 12 };
+  summary.getCell("A5").value = "Total de viajes";
+  summary.getCell("B5").value = detail.length;
+  summary.getCell("C5").value = "Total gastado";
+  summary.getCell("D5").value = detail.reduce(
+    (total, invoice) => total + (
+      typeof invoice.amount === "number"
+        ? invoice.amount
+        : 0
+    ),
+    0,
+  );
+  summary.getRow(5).font = { bold: true };
+  summary.getCell("B5").numFmt = "0";
+  summary.getCell("D5").numFmt = '₡#,##0.00';
+  summary.getRow(5).fill = {
+    type: "pattern",
+    pattern: "solid",
+    fgColor: { argb: accentColor },
+  };
+
+  summary.getCell("A7").value = "Fecha";
+  summary.getCell("B7").value = "Día";
+  summary.getCell("C7").value = "Viajes";
+  summary.getCell("D7").value = "Total del día";
+  styleHeader(summary.getRow(7));
+
+  let summaryRow = 8;
+  Array.from(daily.entries()).forEach(([date, data]) => {
+    const row = summary.getRow(summaryRow);
+    row.values = [date, date === "Sin fecha" ? "" : new Date(`${date}T12:00:00`).toLocaleDateString("es-CR", { weekday: "long" }), data.count, data.amount];
+    row.getCell(4).numFmt = '₡#,##0.00';
+    summaryRow += 1;
+  });
+  summary.getRow(summaryRow).values = ["TOTAL", "", detail.length, detail.reduce((total, invoice) => total + (typeof invoice.amount === "number" ? invoice.amount : 0), 0)];
+  summary.getRow(summaryRow).font = { bold: true };
+  summary.getRow(summaryRow).getCell(4).numFmt = '₡#,##0.00';
+  summary.autoFilter = `A7:D${Math.max(summaryRow - 1, 7)}`;
+  summary.views = [{ showGridLines: false, state: "frozen", ySplit: 7 }];
+  summary.columns = [
+    { width: 15 },
+    { width: 18 },
+    { width: 12 },
+    { width: 18 },
+  ];
+
+  const byHour = workbook.addWorksheet("Por hora");
+  styleTitle(byHour, "D");
+  byHour.getCell("A4").value = "Comparativo por hora";
+  byHour.getCell("A4").font = { bold: true, size: 12 };
+  byHour.getRow(6).values = ["Hora", "Viajes", "Total", "Participación"];
+  styleHeader(byHour.getRow(6));
+
+  const totalAmount = detail.reduce((total, invoice) => total + (typeof invoice.amount === "number" ? invoice.amount : 0), 0);
+  let hourRow = 7;
+  Array.from(hourly.entries())
+    .sort(([hourA], [hourB]) => hourA.localeCompare(hourB))
+    .forEach(([hour, data]) => {
+      const row = byHour.getRow(hourRow);
+      row.values = [hour === "Sin hora" ? hour : `${hour}:00`, data.count, data.amount, totalAmount ? data.amount / totalAmount : 0];
+      row.getCell(3).numFmt = '₡#,##0.00';
+      row.getCell(4).numFmt = "0.0%";
+      hourRow += 1;
+    });
+  byHour.getRow(hourRow).values = ["TOTAL", detail.length, totalAmount, 1];
+  byHour.getRow(hourRow).font = { bold: true };
+  byHour.getRow(hourRow).getCell(3).numFmt = '₡#,##0.00';
+  byHour.getRow(hourRow).getCell(4).numFmt = "0.0%";
+  byHour.autoFilter = `A6:D${Math.max(hourRow - 1, 6)}`;
+  byHour.views = [{ showGridLines: false, state: "frozen", ySplit: 6 }];
+  byHour.columns = [
+    { width: 16 },
+    { width: 12 },
+    { width: 18 },
+    { width: 16 },
+  ];
+
+  const details = workbook.addWorksheet("Detalle");
+  styleTitle(details, "J");
+  details.getRow(4).values = [
+    "Fecha del viaje",
+    "Hora",
+    "Proveedor",
+    "Categoría",
+    "Origen",
+    "Destino",
+    "Referencia",
+    "Servicio",
+    "Monto",
+    "Estado",
+  ];
+  styleHeader(details.getRow(4));
+
+  detail.forEach((invoice, index) => {
+    const row = details.getRow(index + 5);
+    row.values = [
+      getReportInvoiceDate(invoice) ?? "Sin fecha",
+      invoice.tripTime ?? "Sin hora",
+      invoice.provider ?? "Sin proveedor",
+      invoice.category ?? "Sin categoría",
+      invoice.origin ?? "",
+      invoice.destination ?? "",
+      invoice.invoiceNumber ?? "",
+      invoice.service ?? "",
+      typeof invoice.amount === "number" ? invoice.amount : null,
+      invoice.status ?? "",
+    ];
+    row.getCell(9).numFmt = '₡#,##0.00';
+  });
+  details.autoFilter = `A4:J${Math.max(detail.length + 4, 4)}`;
+  details.views = [{ showGridLines: false, state: "frozen", ySplit: 4 }];
+  details.columns = [
+    { width: 16 },
+    { width: 12 },
+    { width: 18 },
+    { width: 18 },
+    { width: 24 },
+    { width: 24 },
+    { width: 18 },
+    { width: 20 },
+    { width: 16 },
+    { width: 16 },
+  ];
+
+  [summary, byHour, details].forEach((sheet) => {
+    if (sheet.views.length === 0) {
+      sheet.views = [{ showGridLines: false }];
+    }
+    sheet.eachRow((row) => {
+      row.alignment = {
+        vertical: "middle",
+        ...row.alignment,
+      };
+    });
+  });
+
+  const buffer = await workbook.xlsx.writeBuffer();
+  return Buffer.from(buffer);
+};
 
 export const generateMonthlyReport =
   functions
@@ -2320,6 +2618,189 @@ export const generateRangeReport =
 
       
     );
+
+/**
+ * ==========================================
+ * EXPORTAR EXPEDIENTE A EXCEL
+ * ==========================================
+ */
+
+export const generateExcelReport =
+  functions
+    .runWith({
+      maxInstances: 3,
+      timeoutSeconds: 120,
+      memory: "512MB",
+    })
+    .https.onCall(async (data, context) => {
+      if (!context.auth) {
+        throw new functions.https.HttpsError(
+          "unauthenticated",
+          "Debés iniciar sesión.",
+        );
+      }
+
+      const mode = data?.mode;
+      const db = admin.firestore();
+      const userId = context.auth.uid;
+      const snapshot = await db
+        .collection("users")
+        .doc(userId)
+        .collection("invoices")
+        .get();
+
+      const invoices = snapshot.docs.map(
+        (invoiceDoc) => ({
+          id: invoiceDoc.id,
+          ...(
+            invoiceDoc.data() as Omit<
+              ReportExportInvoice,
+              "id"
+            >
+          ),
+        }),
+      );
+
+      let periodLabel: string;
+      let filteredInvoices: ReportExportInvoice[];
+
+      if (mode === "month") {
+        const year = data?.year;
+        const month = data?.month;
+
+        if (
+          typeof year !== "number" ||
+          typeof month !== "number" ||
+          month < 1 ||
+          month > 12
+        ) {
+          throw new functions.https.HttpsError(
+            "invalid-argument",
+            "year y month son obligatorios.",
+          );
+        }
+
+        periodLabel = `Período de subida: ${String(
+          month,
+        ).padStart(2, "0")}/${year}`;
+        filteredInvoices = invoices.filter(
+          (invoice) => {
+            if (!invoice.uploadedAt) {
+              return false;
+            }
+
+            const uploadedDate =
+              invoice.uploadedAt.toDate();
+
+            return (
+              uploadedDate.getFullYear() === year &&
+              uploadedDate.getMonth() + 1 === month
+            );
+          },
+        );
+      } else if (mode === "range") {
+        const startDate = data?.startDate;
+        const endDate = data?.endDate;
+        const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
+
+        if (
+          typeof startDate !== "string" ||
+          typeof endDate !== "string" ||
+          !dateRegex.test(startDate) ||
+          !dateRegex.test(endDate) ||
+          startDate > endDate
+        ) {
+          throw new functions.https.HttpsError(
+            "invalid-argument",
+            "Seleccioná un rango de fechas válido.",
+          );
+        }
+
+        periodLabel = `Rango de viaje: ${startDate} a ${endDate}`;
+        filteredInvoices = invoices.filter(
+          (invoice) => {
+            const invoiceDate =
+              getReportInvoiceDate(invoice);
+
+            return Boolean(
+              invoiceDate &&
+              invoiceDate >= startDate &&
+              invoiceDate <= endDate,
+            );
+          },
+        );
+      } else {
+        throw new functions.https.HttpsError(
+          "invalid-argument",
+          "El tipo de exportación no es válido.",
+        );
+      }
+
+      filteredInvoices = filteredInvoices.filter(
+        isReportableInvoice,
+      );
+
+      if (filteredInvoices.length === 0) {
+        throw new functions.https.HttpsError(
+          "not-found",
+          "No hay facturas procesadas dentro del período seleccionado.",
+        );
+      }
+
+      const workbookBuffer =
+        await buildInvoiceExcelWorkbook(
+          "Crystal Reports | Comparativo de viajes",
+          periodLabel,
+          filteredInvoices,
+        );
+
+      const reportRef = db
+        .collection("users")
+        .doc(userId)
+        .collection("reports")
+        .doc();
+      const reportId = reportRef.id;
+      const reportPath =
+        `users/${userId}/reports/excel/${reportId}.xlsx`;
+      const reportFile = admin
+        .storage()
+        .bucket()
+        .file(reportPath);
+
+      await reportFile.save(workbookBuffer, {
+        metadata: {
+          contentType:
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        },
+      });
+
+      const [url] = await reportFile.getSignedUrl({
+        action: "read",
+        expires: Date.now() + 1000 * 60 * 60,
+      });
+
+      await reportRef.set({
+        id: reportId,
+        userId,
+        reportType: "excel",
+        periodLabel,
+        invoiceCount: filteredInvoices.length,
+        invoiceIds: filteredInvoices.map(
+          (invoice) => invoice.id,
+        ),
+        storagePath: reportPath,
+        generatedAt:
+          admin.firestore.FieldValue.serverTimestamp(),
+      });
+
+      return {
+        success: true,
+        url,
+        reportId,
+        invoiceCount: filteredInvoices.length,
+        fileName: "comparativo-viajes.xlsx",
+      };
+    });
 
 /**
  * ==========================================

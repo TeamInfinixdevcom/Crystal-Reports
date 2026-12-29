@@ -32,6 +32,7 @@ type Invoice = {
 
 type Report = {
   id: string;
+  reportType?: "pdf" | "excel" | null;
   year?: number | null;
   month?: number | null;
   startDate?: string | null;
@@ -152,6 +153,9 @@ export default function ReportesPage() {
     useState(true);
 
   const [generating, setGenerating] =
+    useState(false);
+
+  const [generatingExcel, setGeneratingExcel] =
     useState(false);
 
   const [openingReport, setOpeningReport] =
@@ -776,6 +780,67 @@ export default function ReportesPage() {
       }
     };
 
+  const handleGenerateExcel = async () => {
+    if (generatingExcel) {
+      return;
+    }
+
+    setGeneratingExcel(true);
+    setError(null);
+
+    try {
+      const generateExcelReport = httpsCallable<
+        {
+          mode: "month" | "range";
+          year?: number;
+          month?: number;
+          startDate?: string;
+          endDate?: string;
+        },
+        {
+          success: boolean;
+          url: string;
+          invoiceCount: number;
+          fileName: string;
+        }
+      >(getFunctions(auth.app), "generateExcelReport");
+
+      const payload = rangeMode
+        ? {
+            mode: "range" as const,
+            startDate: rangeStartDate,
+            endDate: rangeEndDate,
+          }
+        : (() => {
+            const [yearString, monthString] =
+              selectedMonth.split("-");
+
+            return {
+              mode: "month" as const,
+              year: Number(yearString),
+              month: Number(monthString),
+            };
+          })();
+
+      const result = await generateExcelReport(payload);
+
+      if (!result.data.success || !result.data.url) {
+        throw new Error("No se pudo generar el Excel.");
+      }
+
+      window.open(result.data.url, "_blank", "noopener,noreferrer");
+    } catch (err) {
+      console.error("ERROR GENERANDO EXCEL:", err);
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No pudimos generar el archivo Excel.",
+      );
+    } finally {
+      setGeneratingExcel(false);
+    }
+  };
+
   /*
    * ==========================================
    * ABRIR EXPEDIENTE
@@ -1153,21 +1218,31 @@ export default function ReportesPage() {
                       Expediente mensual
                     </p>
 
-                    <button
-                      onClick={
-                        handleGenerateReport
-                      }
-                      disabled={
-                        generating ||
-                        selectedInvoices.length ===
-                          0
-                      }
-                      className="mt-4 w-full rounded-xl bg-white px-4 py-3 text-sm font-semibold text-[#1d1d1f] transition hover:bg-[#f1eee9] disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      {generating
-                        ? "Generando PDF..."
-                        : "Generar expediente PDF"}
-                    </button>
+                    <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                      <button
+                        onClick={handleGenerateReport}
+                        disabled={
+                          generating ||
+                          generatingExcel ||
+                          selectedInvoices.length === 0
+                        }
+                        className="w-full rounded-xl bg-white px-4 py-3 text-sm font-semibold text-[#1d1d1f] transition hover:bg-[#f1eee9] disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        {generating ? "Generando PDF..." : "Descargar PDF"}
+                      </button>
+
+                      <button
+                        onClick={handleGenerateExcel}
+                        disabled={
+                          generating ||
+                          generatingExcel ||
+                          selectedInvoices.length === 0
+                        }
+                        className="w-full rounded-xl border border-white/30 bg-[#28566b] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#34718b] disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        {generatingExcel ? "Generando Excel..." : "Descargar Excel"}
+                      </button>
+                    </div>
 
                   </div>
 
@@ -1213,23 +1288,35 @@ export default function ReportesPage() {
 
                     </div>
 
-                    <button
-                      onClick={
-                        handleGenerateReport
-                      }
-                      disabled={
-                        generating ||
-                        selectedInvoices.length ===
-                          0 ||
-                        !rangeStartDate ||
-                        !rangeEndDate
-                      }
-                      className="w-full rounded-xl bg-white px-6 py-3 text-sm font-semibold text-[#1d1d1f] transition hover:bg-[#f1eee9] disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
-                    >
-                      {generating
-                        ? "Generando PDF..."
-                        : "Generar expediente PDF"}
-                    </button>
+                    <div className="grid w-full gap-2 sm:w-auto sm:grid-cols-2">
+                      <button
+                        onClick={handleGenerateReport}
+                        disabled={
+                          generating ||
+                          generatingExcel ||
+                          selectedInvoices.length === 0 ||
+                          !rangeStartDate ||
+                          !rangeEndDate
+                        }
+                        className="w-full rounded-xl bg-white px-6 py-3 text-sm font-semibold text-[#1d1d1f] transition hover:bg-[#f1eee9] disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        {generating ? "Generando PDF..." : "Descargar PDF"}
+                      </button>
+
+                      <button
+                        onClick={handleGenerateExcel}
+                        disabled={
+                          generating ||
+                          generatingExcel ||
+                          selectedInvoices.length === 0 ||
+                          !rangeStartDate ||
+                          !rangeEndDate
+                        }
+                        className="w-full rounded-xl border border-white/30 bg-[#28566b] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#34718b] disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        {generatingExcel ? "Generando Excel..." : "Descargar Excel"}
+                      </button>
+                    </div>
 
                   </div>
 
@@ -1472,7 +1559,7 @@ export default function ReportesPage() {
                     </h2>
 
                     <p className="mt-2 max-w-xl text-sm text-[#77736c]">
-                      Consultá aquí los expedientes PDF generados anteriormente. Esta lista es independiente de los viajes del período que estás preparando.
+                      Consultá aquí los expedientes PDF y Excel generados anteriormente. Esta lista es independiente de los viajes del período que estás preparando.
                     </p>
 
                   </div>
@@ -1593,7 +1680,9 @@ export default function ReportesPage() {
                                 {openingReport ===
                                 report.id
                                   ? "Abriendo..."
-                                  : "Ver PDF"}
+                                  : report.reportType === "excel"
+                                    ? "Descargar Excel"
+                                    : "Ver PDF"}
                               </button>
 
                             </div>
