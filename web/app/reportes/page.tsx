@@ -118,8 +118,8 @@ function sortInvoicesChronologically(
 ) {
   return [...invoices].sort(
     (a, b) =>
-      invoiceChronologicalValue(a) -
-      invoiceChronologicalValue(b),
+      invoiceChronologicalValue(b) -
+      invoiceChronologicalValue(a),
   );
 }
 
