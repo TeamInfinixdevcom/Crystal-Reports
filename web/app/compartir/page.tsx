@@ -129,11 +129,9 @@ export default function CompartirPage() {
     null,
   );
 
-  const [loading, setLoading] = useState(() =>
-    new URLSearchParams(window.location.search).has(
-      "fileId",
-    ),
-  );
+  // `window` is unavailable while Next.js prerenders this client page.
+  // The effect below enables loading when a shared fileId is present.
+  const [loading, setLoading] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [confirming, setConfirming] = useState(false);
 
