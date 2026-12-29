@@ -116,6 +116,20 @@ function getInvoiceStatusLabel(
   }
 }
 
+function getInvoiceCardTone(
+  invoice: Invoice,
+) {
+  if (invoice.processingError || invoice.status === "failed") {
+    return "border-[#e3aaa2] bg-[#fff4f2]";
+  }
+
+  if (invoice.status === "review" || invoice.status === "confirmed") {
+    return "border-[#a8ceb5] bg-[#edf8ef]";
+  }
+
+  return "border-[#dfc48d] bg-[#fff7e8]";
+}
+
 export default function ViajesPage() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [invoiceReportRanges, setInvoiceReportRanges] =
@@ -540,7 +554,7 @@ export default function ViajesPage() {
   };
 
   return (
-    <main className="min-h-screen bg-[#faf9f7] text-[#1d1d1f]">
+    <main className="min-h-screen bg-[#f4f6f8] text-[#1d1d1f]">
       <div className="mx-auto flex min-h-screen max-w-[1440px] flex-col">
 
         {/* Navegación desktop */}
@@ -606,19 +620,19 @@ export default function ViajesPage() {
           {/* Estado del procesamiento */}
           {!loading && invoices.length > 0 && (
             <section className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="rounded-2xl border border-[#eeeae4] bg-white px-4 py-4 shadow-[0_6px_24px_rgba(0,0,0,0.03)]">
+              <div className="rounded-2xl border-2 border-[#dfc48d] bg-[#fff7e8] px-4 py-4 shadow-[0_8px_22px_rgba(15,23,42,0.07)]">
                 <p className="text-xs text-[#8a857c]">En cola o procesando</p>
                 <p className="mt-1 text-2xl font-semibold">{pendingCount}</p>
                 <p className="mt-1 text-xs text-[#aaa49a]">Se procesan automáticamente</p>
               </div>
 
-              <div className="rounded-2xl border border-[#eeeae4] bg-white px-4 py-4 shadow-[0_6px_24px_rgba(0,0,0,0.03)]">
+              <div className="rounded-2xl border-2 border-[#e3aaa2] bg-[#fff4f2] px-4 py-4 shadow-[0_8px_22px_rgba(15,23,42,0.07)]">
                 <p className="text-xs text-[#8a857c]">Requieren atención</p>
                 <p className="mt-1 text-2xl font-semibold text-[#9a5b50]">{failedCount}</p>
                 <p className="mt-1 text-xs text-[#aaa49a]">Podés reintentarlas desde aquí</p>
               </div>
 
-              <div className="rounded-2xl border border-[#eeeae4] bg-white px-4 py-4 shadow-[0_6px_24px_rgba(0,0,0,0.03)]">
+              <div className="rounded-2xl border-2 border-[#9ec4d4] bg-[#eaf5f9] px-4 py-4 shadow-[0_8px_22px_rgba(15,23,42,0.07)]">
                 <p className="text-xs text-[#8a857c]">Total de facturas</p>
                 <p className="mt-1 text-2xl font-semibold">{invoices.length}</p>
                 <p className="mt-1 text-xs text-[#aaa49a]">Incluye todo tu historial</p>
@@ -664,7 +678,7 @@ export default function ViajesPage() {
               <section className="mt-10">
 
                 {/* Filtros */}
-                <div className="rounded-[24px] border border-[#eeeae4] bg-white p-5 shadow-[0_6px_24px_rgba(0,0,0,0.03)]">
+                <div className="rounded-[24px] border-2 border-[#cbd5df] bg-white p-5 shadow-[0_8px_22px_rgba(15,23,42,0.07)]">
 
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
 
@@ -687,7 +701,7 @@ export default function ViajesPage() {
                           );
                           setCurrentPage(1);
                         }}
-                        className="w-full rounded-xl border border-[#e4e0d9] bg-[#faf9f7] px-4 py-3 text-sm text-[#55514a] outline-none transition focus:border-[#c8b99f]"
+                        className="w-full rounded-xl border-2 border-[#b8c4cf] bg-white px-4 py-3 text-sm font-medium text-[#334155] outline-none transition focus:border-[#28566b]"
                       />
                     </div>
 
@@ -710,7 +724,7 @@ export default function ViajesPage() {
                           );
                           setCurrentPage(1);
                         }}
-                        className="w-full rounded-xl border border-[#e4e0d9] bg-[#faf9f7] px-4 py-3 text-sm text-[#55514a] outline-none transition focus:border-[#c8b99f]"
+                        className="w-full rounded-xl border-2 border-[#b8c4cf] bg-white px-4 py-3 text-sm font-medium text-[#334155] outline-none transition focus:border-[#28566b]"
                       />
                     </div>
 
@@ -734,7 +748,7 @@ export default function ViajesPage() {
                           );
                           setCurrentPage(1);
                         }}
-                        className="w-full rounded-xl border border-[#e4e0d9] bg-[#faf9f7] px-4 py-3 text-sm text-[#55514a] outline-none transition focus:border-[#c8b99f]"
+                        className="w-full rounded-xl border-2 border-[#b8c4cf] bg-white px-4 py-3 text-sm font-medium text-[#334155] outline-none transition focus:border-[#28566b]"
                       >
                         <option value="all">
                           Todos
@@ -764,7 +778,7 @@ export default function ViajesPage() {
                         onClick={
                           clearFilters
                         }
-                        className="rounded-xl border border-[#e4e0d9] bg-white px-5 py-3 text-sm font-medium text-[#55514a] transition hover:bg-[#f6f3ee] active:scale-[0.98]"
+                        className="rounded-xl border-2 border-[#b8c4cf] bg-white px-5 py-3 text-sm font-semibold text-[#334155] shadow-sm transition hover:border-[#28566b] hover:bg-[#eef5f8] active:scale-[0.98]"
                       >
                         Limpiar filtros
                       </button>
@@ -828,13 +842,13 @@ export default function ViajesPage() {
                       (invoice) => (
                         <article
                           key={invoice.id}
-                          className="rounded-[24px] border border-[#eeeae4] bg-white p-5 shadow-[0_6px_24px_rgba(0,0,0,0.03)] sm:p-6"
+                          className={`rounded-[24px] border-2 p-5 shadow-[0_8px_22px_rgba(15,23,42,0.07)] sm:p-6 ${getInvoiceCardTone(invoice)}`}
                         >
                           <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
 
                             <div className="flex min-w-0 items-start gap-4">
 
-                              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#f6f1e9] text-xl">
+                              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/80 text-xl shadow-sm">
                                 📄
                               </div>
 
