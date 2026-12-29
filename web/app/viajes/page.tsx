@@ -96,6 +96,26 @@ function normalizeProvider(
   return "otros";
 }
 
+function getInvoiceStatusLabel(
+  invoice: Invoice,
+) {
+  if (invoice.processingError || invoice.status === "failed") {
+    return "Requiere reintento";
+  }
+
+  switch (invoice.status) {
+    case "processing":
+      return "Procesando";
+    case "review":
+      return "Lista para revisar";
+    case "confirmed":
+      return "Confirmada";
+    case "uploaded":
+    default:
+      return "En cola";
+  }
+}
+
 export default function ViajesPage() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [invoiceReportRanges, setInvoiceReportRanges] =
@@ -256,23 +276,26 @@ export default function ViajesPage() {
       /*
        * Filtro por fecha
        *
-       * Comparamos contra la fecha de factura.
-       * Si no existe, usamos tripDate.
+       * Comparamos contra la fecha real de la factura.
+       * Si no existe, dejamos usar la fecha de viaje.
        */
 
       if (dateFrom || dateTo) {
-        if (!invoice.tripDate) {
+        const invoiceDate =
+          invoice.tripDate ?? invoice.invoiceDate;
+
+        if (!invoiceDate) {
           return false;
         }
 
-        const normalizedTripDate =
-          invoice.tripDate.slice(0, 10);
+        const normalizedInvoiceDate =
+          invoiceDate.slice(0, 10);
 
-        if (dateFrom && normalizedTripDate < dateFrom) {
+        if (dateFrom && normalizedInvoiceDate < dateFrom) {
           return false;
         }
 
-        if (dateTo && normalizedTripDate > dateTo) {
+        if (dateTo && normalizedInvoiceDate > dateTo) {
           return false;
         }
       }
@@ -322,6 +345,18 @@ export default function ViajesPage() {
       startIndex,
       endIndex,
     );
+
+  const pendingCount = invoices.filter(
+    (invoice) =>
+      invoice.status === "uploaded" ||
+      invoice.status === "processing",
+  ).length;
+
+  const failedCount = invoices.filter(
+    (invoice) =>
+      invoice.status === "failed" ||
+      Boolean(invoice.processingError),
+  ).length;
 
   const clearFilters = () => {
     setProviderFilter("all");
@@ -568,6 +603,29 @@ export default function ViajesPage() {
             </p>
           </section>
 
+          {/* Estado del procesamiento */}
+          {!loading && invoices.length > 0 && (
+            <section className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="rounded-2xl border border-[#eeeae4] bg-white px-4 py-4 shadow-[0_6px_24px_rgba(0,0,0,0.03)]">
+                <p className="text-xs text-[#8a857c]">En cola o procesando</p>
+                <p className="mt-1 text-2xl font-semibold">{pendingCount}</p>
+                <p className="mt-1 text-xs text-[#aaa49a]">Se procesan automáticamente</p>
+              </div>
+
+              <div className="rounded-2xl border border-[#eeeae4] bg-white px-4 py-4 shadow-[0_6px_24px_rgba(0,0,0,0.03)]">
+                <p className="text-xs text-[#8a857c]">Requieren atención</p>
+                <p className="mt-1 text-2xl font-semibold text-[#9a5b50]">{failedCount}</p>
+                <p className="mt-1 text-xs text-[#aaa49a]">Podés reintentarlas desde aquí</p>
+              </div>
+
+              <div className="rounded-2xl border border-[#eeeae4] bg-white px-4 py-4 shadow-[0_6px_24px_rgba(0,0,0,0.03)]">
+                <p className="text-xs text-[#8a857c]">Total de facturas</p>
+                <p className="mt-1 text-2xl font-semibold">{invoices.length}</p>
+                <p className="mt-1 text-xs text-[#aaa49a]">Incluye todo tu historial</p>
+              </div>
+            </section>
+          )}
+
           {/* Cargando */}
           {loading && (
             <section className="mt-10 flex min-h-[300px] items-center justify-center rounded-[28px] border border-[#eeeae4] bg-white">
@@ -794,18 +852,21 @@ export default function ViajesPage() {
 
                             </div>
 
-                            <span className="w-fit rounded-full bg-[#f6f1e9] px-3 py-1 text-xs font-medium text-[#8f7957]">
-                              {invoice.processingError
-                                ? "No procesada"
-                                : invoice.status ??
-                                  "uploaded"}
+                            <span className={`w-fit rounded-full px-3 py-1 text-xs font-medium ${
+                              invoice.processingError || invoice.status === "failed"
+                                ? "bg-[#fff4f2] text-[#9a5b50]"
+                                : invoice.status === "review" || invoice.status === "confirmed"
+                                  ? "bg-[#edf8ef] text-[#4f8a62]"
+                                  : "bg-[#f6f1e9] text-[#8f7957]"
+                            }`}>
+                              {getInvoiceStatusLabel(invoice)}
                             </span>
 
                           </div>
 
                           {invoice.processingError && (
                             <p className="mt-4 rounded-xl bg-[#fff4f2] px-4 py-3 text-xs font-medium text-[#9a5b50]">
-                              No pudimos identificar los datos de esta factura. Podés volver a procesarla cuando el servicio esté disponible.
+                              {invoice.processingError}
                             </p>
                           )}
 
@@ -900,7 +961,9 @@ export default function ViajesPage() {
                           {/* Acciones */}
                           <div className="mt-5 flex justify-end gap-2">
 
-                            {invoice.processingError && (
+                            {(invoice.processingError ||
+                              invoice.status === "failed" ||
+                              invoice.status === "uploaded") && (
                               <button
                                 type="button"
                                 onClick={() =>
@@ -921,7 +984,9 @@ export default function ViajesPage() {
                                 {processingInvoiceId ===
                                 invoice.id
                                   ? "Procesando..."
-                                  : "Reintentar procesamiento"}
+                                  : invoice.status === "uploaded"
+                                    ? "Procesar ahora"
+                                    : "Reintentar procesamiento"}
                               </button>
                             )}
 

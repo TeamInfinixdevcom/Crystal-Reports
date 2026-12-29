@@ -96,6 +96,33 @@ function formatUploadedAt(
   });
 }
 
+function invoiceChronologicalValue(
+  invoice: Invoice,
+) {
+  const dateValue =
+    invoice.tripDate ?? invoice.invoiceDate;
+
+  if (!dateValue) {
+    return Number.POSITIVE_INFINITY;
+  }
+
+  const time = new Date(dateValue).getTime();
+
+  return Number.isNaN(time)
+    ? Number.POSITIVE_INFINITY
+    : time;
+}
+
+function sortInvoicesChronologically(
+  invoices: Invoice[],
+) {
+  return [...invoices].sort(
+    (a, b) =>
+      invoiceChronologicalValue(a) -
+      invoiceChronologicalValue(b),
+  );
+}
+
 function formatGeneratedAt(
   value?: Timestamp | null,
 ) {
@@ -382,8 +409,9 @@ export default function ReportesPage() {
           return [];
         }
 
-        return invoices.filter(
-          (invoice) => {
+        return sortInvoicesChronologically(
+          invoices.filter(
+            (invoice) => {
             if (!invoice.tripDate) {
               return false;
             }
@@ -394,7 +422,8 @@ export default function ReportesPage() {
               invoice.tripDate <=
                 rangeEndDate
             );
-          },
+            },
+          ),
         );
       }
 
@@ -402,8 +431,9 @@ export default function ReportesPage() {
        * Modo mes: filtrar por uploadedAt
        */
 
-      return invoices.filter(
-        (invoice) => {
+      return sortInvoicesChronologically(
+        invoices.filter(
+          (invoice) => {
           if (!invoice.uploadedAt) {
             return false;
           }
@@ -416,7 +446,8 @@ export default function ReportesPage() {
           ).padStart(2, "0")}`;
 
           return key === selectedMonth;
-        },
+          },
+        ),
       );
     }, [
       invoices,

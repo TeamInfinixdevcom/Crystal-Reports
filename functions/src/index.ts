@@ -786,6 +786,12 @@ export const processInvoice =
 
           processingError:
             null,
+
+          processingAttempts:
+            admin.firestore.FieldValue.increment(1),
+
+          lastAttemptAt:
+            admin.firestore.FieldValue.serverTimestamp(),
         });
 
 
@@ -2598,77 +2604,30 @@ export const receiveInvoiceEmail =
               );
 
             if (!duplicateIsComplete) {
-              invoiceRef =
-                duplicateInvoice.ref;
-
-              const extractedData =
-                await processInvoiceWithGemini(
-                  fileBuffer,
-                  mimeType,
-                );
-
-              await invoiceRef.update({
-                provider:
-                  extractedData.provider,
-
-                category:
-                  extractedData.category,
-
-                invoiceDate:
-                  extractedData.invoiceDate,
-
-                tripDate:
-                  extractedData.tripDate,
-
-                tripTime:
-                  extractedData.tripTime,
-
-                amount:
-                  extractedData.amount,
-
-                currency:
-                  extractedData.currency,
-
-                invoiceNumber:
-                  extractedData.invoiceNumber,
-
-                origin:
-                  extractedData.origin,
-
-                destination:
-                  extractedData.destination,
-
-                service:
-                  extractedData.service,
-
-                distance:
-                  extractedData.distance,
-
-                duration:
-                  extractedData.duration,
-
-                paymentMethod:
-                  extractedData.paymentMethod,
-
-                status:
-                  "review",
-
-                processingError:
-                  null,
-
-                processedAt:
-                  admin.firestore
-                    .FieldValue
-                    .serverTimestamp(),
-              });
+              console.log(
+                "FACTURA DUPLICADA PENDIENTE; SE CONSERVA LA ORIGINAL:",
+                {
+                  userId,
+                  fileHash,
+                  invoiceId:
+                    duplicateInvoice.id,
+                  status:
+                    duplicateData.status ??
+                    "uploaded",
+                },
+              );
 
               res.status(200).json({
                 success: true,
-                reprocessed: true,
+                duplicate: true,
+                pending: true,
+                message:
+                  "Esta factura ya está registrada y pendiente de procesamiento.",
                 invoiceId:
                   duplicateInvoice.id,
-                status: "review",
-                data: extractedData,
+                status:
+                  duplicateData.status ??
+                  "uploaded",
               });
 
               return;
@@ -2919,10 +2878,21 @@ const processQueuedEmailInvoice = async (
       const snapshot = await transaction.get(invoiceRef);
       const invoice = snapshot.data();
 
+      const processingAttempts =
+        typeof invoice?.processingAttempts ===
+        "number"
+          ? invoice.processingAttempts
+          : 0;
+
+      const canProcess =
+        invoice?.status === "uploaded" ||
+        (invoice?.status === "failed" &&
+          processingAttempts < 3);
+
       if (
         !invoice ||
         invoice.source !== "email" ||
-        invoice.status !== "uploaded"
+        !canProcess
       ) {
         return false;
       }
@@ -3038,19 +3008,45 @@ export const processQueuedEmailInvoices =
     })
     .pubsub.schedule("every 5 minutes")
     .onRun(async () => {
-      const snapshot = await admin
+      const invoicesQuery = admin
         .firestore()
         .collectionGroup("invoices")
-        .where("source", "==", "email")
-        .where("status", "==", "uploaded")
-        .limit(EMAIL_INVOICE_BATCH_SIZE)
-        .get();
+        .where("source", "==", "email");
+
+      const [uploadedSnapshot, failedSnapshot] =
+        await Promise.all([
+          invoicesQuery
+            .where("status", "==", "uploaded")
+            .limit(EMAIL_INVOICE_BATCH_SIZE)
+            .get(),
+          invoicesQuery
+            .where("status", "==", "failed")
+            .limit(EMAIL_INVOICE_BATCH_SIZE)
+            .get(),
+        ]);
+
+      const queuedInvoices = [
+        ...uploadedSnapshot.docs,
+        ...failedSnapshot.docs,
+      ]
+        .filter((invoice) => {
+          const attempts = invoice.data()
+            .processingAttempts;
+
+          return (
+            invoice.data().status ===
+              "uploaded" ||
+            (typeof attempts === "number" &&
+              attempts < 3)
+          );
+        })
+        .slice(0, EMAIL_INVOICE_BATCH_SIZE);
 
       console.log("QUEUED EMAIL INVOICES:", {
-        count: snapshot.size,
+        count: queuedInvoices.length,
       });
 
-      for (const invoice of snapshot.docs) {
+      for (const invoice of queuedInvoices) {
         await processQueuedEmailInvoice(invoice.ref);
       }
 
