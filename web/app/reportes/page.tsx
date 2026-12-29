@@ -399,7 +399,8 @@ export default function ReportesPage() {
     useMemo(() => {
       if (rangeMode) {
         /*
-         * Modo rango: filtrar por tripDate
+         * Modo rango: filtrar por fecha real del viaje/factura.
+         * Las fechas son inclusivas: 5 a 10 incluye ambos días.
          */
 
         if (
@@ -412,14 +413,17 @@ export default function ReportesPage() {
         return sortInvoicesChronologically(
           invoices.filter(
             (invoice) => {
-            if (!invoice.tripDate) {
+            const invoiceDate =
+              invoice.tripDate ?? invoice.invoiceDate;
+
+            if (!invoiceDate) {
               return false;
             }
 
             return (
-              invoice.tripDate >=
+              invoiceDate.slice(0, 10) >=
                 rangeStartDate &&
-              invoice.tripDate <=
+              invoiceDate.slice(0, 10) <=
                 rangeEndDate
             );
             },
@@ -1201,6 +1205,12 @@ export default function ReportesPage() {
                         </p>
                       )}
 
+                      {selectedInvoices.length > 0 && (
+                        <p className="mt-1 max-w-xl text-xs text-white/60">
+                          Incluye todos los viajes entre ambas fechas, incluso varios del mismo día.
+                        </p>
+                      )}
+
                     </div>
 
                     <button
@@ -1271,16 +1281,24 @@ export default function ReportesPage() {
                               month.key,
                             )
                           }
+                          title={`${month.label}: ₡${month.amount.toLocaleString("es-CR")} · ${month.documents} factura(s)`}
+                          aria-label={`${month.label}: ₡${month.amount.toLocaleString("es-CR")} en ${month.documents} factura(s)`}
                           className="group flex h-full min-w-0 flex-1 flex-col justify-end"
                         >
 
-                          <div className="flex flex-1 items-end justify-center">
+                          <div className="flex flex-1 flex-col items-center justify-end">
+
+                            <div className="mb-2 h-5 text-center text-[10px] font-medium text-[#6d8290] opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">
+                              {month.amount > 0
+                                ? `₡${month.amount.toLocaleString("es-CR")}`
+                                : "Sin gastos"}
+                            </div>
 
                             <div
                               className={`w-full max-w-12 rounded-t-xl transition ${
                                 active
-                                  ? "bg-[#1d1d1f]"
-                                  : "bg-[#e5ddd1] group-hover:bg-[#cfc1ad]"
+                                  ? "bg-[#28566b] shadow-[0_8px_18px_rgba(40,86,107,0.25)]"
+                                  : "bg-[#d9e5ea] group-hover:bg-[#a9c4d0]"
                               }`}
                               style={{
                                 height: `${height}%`,

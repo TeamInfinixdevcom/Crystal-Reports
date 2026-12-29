@@ -1715,7 +1715,7 @@ export const getReportUrl =
  * ==========================================
  *
  * Genera un expediente uniendo PDFs de facturas
- * cuyas fechas de viaje (tripDate) estén
+ * cuyas fechas reales de viaje/factura estén
  * dentro del rango seleccionado.
  *
  * Parámetros:
@@ -1898,7 +1898,8 @@ export const generateRangeReport =
          * 7. FILTRAR FACTURAS POR RANGO
          * ==========================================
          *
-         * El rango se determina por tripDate.
+         * El rango se determina por tripDate y usa
+         * invoiceDate como respaldo.
          *
          * Se incluyen ambas fechas
          * (startDate y endDate).
@@ -1920,14 +1921,18 @@ export const generateRangeReport =
           invoices
             .filter(
               (invoice) => {
-                if (!invoice.tripDate) {
+                const invoiceDate =
+                  invoice.tripDate ??
+                  invoice.invoiceDate;
+
+                if (!invoiceDate) {
                   return false;
                 }
 
                 return (
-                  invoice.tripDate >=
+                  invoiceDate.slice(0, 10) >=
                     startDate &&
-                  invoice.tripDate <=
+                  invoiceDate.slice(0, 10) <=
                     endDate
                 );
               },
