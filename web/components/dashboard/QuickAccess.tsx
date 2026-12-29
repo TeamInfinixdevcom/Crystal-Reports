@@ -9,18 +9,21 @@ export default function QuickAccess() {
       title: "Mis facturas",
       description: "Consultá tus facturas y documentos.",
       href: "/viajes",
+      tone: "blue",
     },
     {
       icon: "📊",
       title: "Reportes",
       description: "Consultá tus viáticos y generá expedientes.",
       href: "/reportes",
+      tone: "green",
     },
     {
       icon: "👤",
       title: "Mi perfil",
       description: "Actualizá tu información.",
       href: "/perfil",
+      tone: "amber",
     },
   ];
 
@@ -35,25 +38,37 @@ export default function QuickAccess() {
           <Link
             key={item.title}
             href={item.href}
-            className="group flex items-center justify-between rounded-[24px] border border-[#eeeae4] bg-white p-5 text-left shadow-[0_6px_25px_rgba(0,0,0,0.03)] transition-all hover:-translate-y-0.5 hover:shadow-[0_10px_30px_rgba(0,0,0,0.06)] active:scale-[0.98]"
+            className={`group flex items-center justify-between rounded-[24px] border-2 p-5 text-left shadow-[0_8px_22px_rgba(15,23,42,0.08)] transition-all hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgba(15,23,42,0.14)] active:scale-[0.98] ${
+              item.tone === "blue"
+                ? "border-[#9ec4d4] bg-[#eaf5f9]"
+                : item.tone === "green"
+                  ? "border-[#a8ceb5] bg-[#edf8ef]"
+                  : "border-[#dfc48d] bg-[#fff7e8]"
+            }`}
           >
             <div className="flex items-center gap-4">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#f6f1e9] text-xl">
+              <div className={`flex h-12 w-12 items-center justify-center rounded-2xl text-xl shadow-sm ${
+                item.tone === "blue"
+                  ? "bg-[#c9e7f1]"
+                  : item.tone === "green"
+                    ? "bg-[#ccebd4]"
+                    : "bg-[#ffe4ad]"
+              }`}>
                 {item.icon}
               </div>
 
               <div>
-                <h3 className="font-medium">
+                <h3 className="font-semibold text-[#1d1d1f]">
                   {item.title}
                 </h3>
 
-                <p className="mt-1 text-sm text-[#8a857c]">
+                <p className="mt-1 text-sm text-[#53616b]">
                   {item.description}
                 </p>
               </div>
             </div>
 
-            <span className="text-xl text-[#a18d6d] transition-transform group-hover:translate-x-1">
+            <span className="text-2xl font-semibold text-[#28566b] transition-transform group-hover:translate-x-1">
               →
             </span>
           </Link>

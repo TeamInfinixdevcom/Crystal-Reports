@@ -341,19 +341,23 @@ export default function Summary() {
         Resumen
       </h2>
 
-      <div className="grid overflow-hidden rounded-[24px] border border-[#eeeae4] bg-white sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
 
         {items.map(
           (item, index) => (
             <div
               key={item.label}
-              className={`p-6 ${
-                index < items.length - 1
-                  ? "border-b border-[#eeeae4] lg:border-b-0 lg:border-r"
-                  : ""
+              className={`rounded-[22px] border-2 p-6 shadow-[0_8px_22px_rgba(15,23,42,0.07)] ${
+                index === 0
+                  ? "border-[#9ec4d4] bg-[#eaf5f9]"
+                  : index === 1
+                    ? "border-[#dfc48d] bg-[#fff7e8]"
+                    : index === 2
+                      ? "border-[#a8ceb5] bg-[#edf8ef]"
+                      : "border-[#c7b7df] bg-[#f5effb]"
               }`}
             >
-              <p className="text-sm text-[#8a857c]">
+              <p className="text-sm font-semibold text-[#53616b]">
                 {item.label}
               </p>
 
@@ -361,7 +365,7 @@ export default function Summary() {
                 {item.value}
               </p>
 
-              <p className="mt-1 text-xs text-[#aaa49a]">
+              <p className="mt-1 text-xs font-medium text-[#66737d]">
                 {item.description}
               </p>
 
