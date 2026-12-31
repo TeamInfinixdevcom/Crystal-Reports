@@ -113,5 +113,18 @@
 
         allow delete: if false;
         }
+
+        // ==========================================
+        // USO DE GEMINI POR MES
+        // ==========================================
+        // Solo el usuario puede consultar sus métricas.
+        // La escritura la realiza la Cloud Function con Admin SDK.
+        match /users/{userId}/aiUsage/{monthId} {
+
+        allow read: if request.auth != null
+            && request.auth.uid == userId;
+
+        allow create, update, delete: if false;
+        }
     }
     }
