@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import { onAuthStateChanged } from "firebase/auth";
 import {
   collection,
@@ -924,7 +925,13 @@ export default function ReportesPage() {
 
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#f6f1e9] text-lg">
-              ◇
+              <Image
+                src="/crystal-reports-logo.png"
+                alt="Crystal Reports"
+                width={28}
+                height={28}
+                className="h-7 w-7 object-contain"
+              />
             </div>
 
             <span className="font-semibold tracking-tight">
@@ -949,7 +956,13 @@ export default function ReportesPage() {
           <div className="flex items-center gap-3">
 
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#f6f1e9] text-lg">
-              ◇
+              <Image
+                src="/crystal-reports-logo.png"
+                alt="Crystal Reports"
+                width={32}
+                height={32}
+                className="h-8 w-8 object-contain"
+              />
             </div>
 
             <span className="text-sm font-semibold">

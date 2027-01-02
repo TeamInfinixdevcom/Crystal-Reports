@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import { onAuthStateChanged, type User } from "firebase/auth";
 
 import { auth } from "../lib/firebase";
@@ -168,7 +169,13 @@ export default function Home() {
         <header className="hidden items-center justify-between border-b border-[#eeeae4] bg-white/80 px-8 py-5 backdrop-blur-md lg:flex">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#f6f1e9] text-lg">
-              ◇
+              <Image
+                src="/crystal-reports-logo.png"
+                alt="Crystal Reports"
+                width={28}
+                height={28}
+                className="h-7 w-7 object-contain"
+              />
             </div>
 
             <span className="font-semibold tracking-tight">
@@ -182,7 +189,13 @@ export default function Home() {
         {/* Header móvil */}
         <header className="flex items-center justify-between px-5 py-5 lg:hidden">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#f6f1e9] text-lg">
-            ◇
+            <Image
+              src="/crystal-reports-logo.png"
+              alt="Crystal Reports"
+              width={32}
+              height={32}
+              className="h-8 w-8 object-contain"
+            />
           </div>
         </header>
 
